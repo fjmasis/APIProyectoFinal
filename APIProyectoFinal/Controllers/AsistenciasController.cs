@@ -1,4 +1,4 @@
-﻿using APIProyectoFinal.Models;
+using APIProyectoFinal.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using System.Data;
@@ -9,14 +9,22 @@ namespace APIProyectoFinal.Controllers
     [Route("api/[controller]")]
     public class AsistenciasController : ControllerBase
     {
-        private readonly string connectionString = "Data Source=DESKTOP-8VM77JH\\UNIVERSIDAD;Initial Catalog=ProyectoFinal;Integrated Security=True;TrustServerCertificate=True;";
+        private readonly IConfiguration _configuration;
 
+        public AsistenciasController(IConfiguration configuration)
+        {
+            _configuration = configuration;
+        }
+
+        private string ConnectionString => _configuration.GetConnectionString("DefaultConnection")!;
+
+        // GET: api/Asistencias
         [HttpGet]
         public IActionResult GetAsistencias()
         {
             List<Asistencia> asistencias = new List<Asistencia>();
 
-            using (SqlConnection conn = new SqlConnection(connectionString))
+            using (SqlConnection conn = new SqlConnection(ConnectionString))
             {
                 SqlCommand cmd = new SqlCommand("spObtenerAsistencias", conn)
                 {
@@ -35,8 +43,8 @@ namespace APIProyectoFinal.Controllers
                         Fecha = Convert.ToDateTime(reader["Fecha"]),
                         HoraEntrada = reader["Hora_Entrada"] as TimeSpan?,
                         HoraSalida = reader["Hora_Salida"] as TimeSpan?,
-                        Estado = reader["Estado"].ToString(),
-                        Observaciones = reader["Observaciones"].ToString()
+                        Estado = reader["Estado"].ToString()!,
+                        Observaciones = reader["Observaciones"].ToString()!
                     });
                 }
             }
@@ -44,10 +52,50 @@ namespace APIProyectoFinal.Controllers
             return Ok(asistencias);
         }
 
+        // GET: api/Asistencias/5
+        [HttpGet("{id}")]
+        public IActionResult GetAsistencia(int id)
+        {
+            Asistencia? asistencia = null;
+
+            using (SqlConnection conn = new SqlConnection(ConnectionString))
+            {
+                SqlCommand cmd = new SqlCommand("spObtenerAsistenciaPorId", conn)
+                {
+                    CommandType = CommandType.StoredProcedure
+                };
+
+                cmd.Parameters.AddWithValue("@ID_Asistencia", id);
+
+                conn.Open();
+                SqlDataReader reader = cmd.ExecuteReader();
+
+                if (reader.Read())
+                {
+                    asistencia = new Asistencia
+                    {
+                        ID_Asistencia = Convert.ToInt32(reader["ID_Asistencia"]),
+                        ID_Empleado = Convert.ToInt32(reader["ID_Empleado"]),
+                        Fecha = Convert.ToDateTime(reader["Fecha"]),
+                        HoraEntrada = reader["Hora_Entrada"] as TimeSpan?,
+                        HoraSalida = reader["Hora_Salida"] as TimeSpan?,
+                        Estado = reader["Estado"].ToString()!,
+                        Observaciones = reader["Observaciones"].ToString()!
+                    };
+                }
+            }
+
+            if (asistencia == null)
+                return NotFound("Asistencia no encontrada.");
+
+            return Ok(asistencia);
+        }
+
+        // POST: api/Asistencias
         [HttpPost]
         public IActionResult AddAsistencia([FromBody] Asistencia asistencia)
         {
-            using (SqlConnection conn = new SqlConnection(connectionString))
+            using (SqlConnection conn = new SqlConnection(ConnectionString))
             {
                 SqlCommand cmd = new SqlCommand("spAgregarAsistencia", conn)
                 {
@@ -55,9 +103,9 @@ namespace APIProyectoFinal.Controllers
                 };
 
                 cmd.Parameters.AddWithValue("@ID_Empleado", asistencia.ID_Empleado);
-                cmd.Parameters.AddWithValue("@Fecha", asistencia.Fecha);
-                cmd.Parameters.AddWithValue("@Hora_Entrada", asistencia.HoraEntrada);
-                cmd.Parameters.AddWithValue("@Hora_Salida", asistencia.HoraSalida);
+                cmd.Parameters.AddWithValue("@Fecha", (object?)asistencia.Fecha ?? DBNull.Value);
+                cmd.Parameters.AddWithValue("@Hora_Entrada", (object?)asistencia.HoraEntrada ?? DBNull.Value);
+                cmd.Parameters.AddWithValue("@Hora_Salida", (object?)asistencia.HoraSalida ?? DBNull.Value);
                 cmd.Parameters.AddWithValue("@Estado", asistencia.Estado);
                 cmd.Parameters.AddWithValue("@Observaciones", asistencia.Observaciones);
 
@@ -67,10 +115,11 @@ namespace APIProyectoFinal.Controllers
             return Ok("Asistencia agregada exitosamente.");
         }
 
+        // PUT: api/Asistencias/5
         [HttpPut("{id}")]
         public IActionResult UpdateAsistencia(int id, [FromBody] Asistencia asistencia)
         {
-            using (SqlConnection conn = new SqlConnection(connectionString))
+            using (SqlConnection conn = new SqlConnection(ConnectionString))
             {
                 SqlCommand cmd = new SqlCommand("spActualizarAsistencia", conn)
                 {
@@ -78,7 +127,7 @@ namespace APIProyectoFinal.Controllers
                 };
 
                 cmd.Parameters.AddWithValue("@ID_Asistencia", id);
-                cmd.Parameters.AddWithValue("@Hora_Salida", asistencia.HoraSalida);
+                cmd.Parameters.AddWithValue("@Hora_Salida", (object?)asistencia.HoraSalida ?? DBNull.Value);
                 cmd.Parameters.AddWithValue("@Estado", asistencia.Estado);
                 cmd.Parameters.AddWithValue("@Observaciones", asistencia.Observaciones);
 
@@ -91,10 +140,11 @@ namespace APIProyectoFinal.Controllers
             return Ok("Asistencia actualizada exitosamente.");
         }
 
+        // DELETE: api/Asistencias/5
         [HttpDelete("{id}")]
         public IActionResult DeleteAsistencia(int id)
         {
-            using (SqlConnection conn = new SqlConnection(connectionString))
+            using (SqlConnection conn = new SqlConnection(ConnectionString))
             {
                 SqlCommand cmd = new SqlCommand("spEliminarAsistencia", conn)
                 {
@@ -112,6 +162,4 @@ namespace APIProyectoFinal.Controllers
             return Ok("Asistencia eliminada exitosamente.");
         }
     }
-
-
 }
